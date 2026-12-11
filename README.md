@@ -60,6 +60,14 @@ it, simply add the following line to your Podfile:
 pod 'LinnoQRScan'
 ```
 
+> ⚠️ **CocoaPods Trunk 自 2026-12-02 起永久只读**，不再接收新 podspec。从 `0.2.9` 起请通过 git tag 集成（只改 Podfile 一行，不需要改任何业务代码）：
+>
+> ```ruby
+> pod 'LinnoQRScan', :git => 'https://github.com/linnoIt/LinnoQRScan.git', :tag => '0.2.9'
+> ```
+>
+> `0.2.8` 及更早版本仍可从 Trunk 正常获取；不升级的项目无需改动。
+
 ## 用法
 
 ```swift
@@ -143,8 +151,8 @@ Scripts/check-release-consistency.sh --worktree
 # 2) 打 tag 并推送（这一步同时解锁 SPM 与 CocoaPods 两条渠道）
 git tag 0.2.9 && git push origin 0.2.9
 
-# 3) 此时 SPM 已可用；CocoaPods 渠道在你想发布时再推
-pod trunk push LinnoQRScan.podspec
+# 3) 此时 SPM 已可用。CocoaPods Trunk 自 2026-12-02 起只读，
+#    不再执行 pod trunk push；宿主侧用 :git => ..., :tag => '0.2.9' 集成
 
 # 4) 发版终检
 Scripts/check-release-consistency.sh 0.2.9
