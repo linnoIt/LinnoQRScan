@@ -4,7 +4,7 @@ PODS:
   - FBSnapshotTestCase/Core (2.1.4)
   - FBSnapshotTestCase/SwiftSupport (2.1.4):
     - FBSnapshotTestCase/Core
-  - LinnoQRScan (0.2.7)
+  - LinnoQRScan (0.2.9)
 
 DEPENDENCIES:
   - FBSnapshotTestCase (~> 2.1.4)
@@ -20,7 +20,7 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   FBSnapshotTestCase: 094f9f314decbabe373b87cc339bea235a63e07a
-  LinnoQRScan: 1ee25d6952a5288a160e80286a1c2a5873aa825b
+  LinnoQRScan: 15b5d472835f5db327ab244c2c1af755f0eb28b6
 
 PODFILE CHECKSUM: defe0b93db83fadcb5f7b6c8367451d8cb70c2ef
 

@@ -46,7 +46,7 @@ https://github.com/linnoIt/LinnoQRScan.git
 或在 `Package.swift` 中声明依赖：
 
 ```swift
-.package(url: "https://github.com/linnoIt/LinnoQRScan.git", from: "0.2.8")
+.package(url: "https://github.com/linnoIt/LinnoQRScan.git", from: "0.2.9")
 ```
 
 > SPM **从 0.2.7 起**支持。更早的 tag 里没有 `Package.swift`，SPM 拉不到。
@@ -121,7 +121,7 @@ xcodebuild test -workspace QRScan.xcworkspace -scheme QRScan-Example \
   -destination 'platform=iOS Simulator,name=iPhone 15'
 ```
 
-SPM 渠道（直接对 Package 跑，24 例）：
+SPM 渠道（直接对 Package 跑）：
 
 ```bash
 xcodebuild test -scheme LinnoQRScan \
@@ -141,13 +141,13 @@ xcodebuild test -scheme LinnoQRScan \
 Scripts/check-release-consistency.sh --worktree
 
 # 2) 打 tag 并推送（这一步同时解锁 SPM 与 CocoaPods 两条渠道）
-git tag 0.2.8 && git push origin 0.2.8
+git tag 0.2.9 && git push origin 0.2.9
 
 # 3) 此时 SPM 已可用；CocoaPods 渠道在你想发布时再推
 pod trunk push LinnoQRScan.podspec
 
 # 4) 发版终检
-Scripts/check-release-consistency.sh 0.2.8
+Scripts/check-release-consistency.sh 0.2.9
 ```
 
 注意：

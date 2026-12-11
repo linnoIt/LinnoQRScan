@@ -29,7 +29,7 @@ let package = Package(
             name: "LinnoQRScan",
             path: "QRScan/Classes"
         ),
-        // 零重复：复用 Example/Tests 下只依赖本库的两个测试文件。
+        // 零重复：复用 Example/Tests 下只依赖本库的测试文件，不另建一份。
         // ManualTestKitTests 依赖 Example App 内的 ManualTestKit，故排除；
         // 人工测试台（ManualTestPanel 等）仍只在 Example 工程里跑。
         .testTarget(

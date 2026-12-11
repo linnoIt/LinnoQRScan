@@ -142,8 +142,9 @@ open class QRProxy: NSObject {
     ///
     /// 线程分工：
     /// - 预览层是 UI 资产，只在主线程创建、设 frame、挂到视图上；
-    /// - 设备配置与 session 装配是阻塞操作，整段丢到 `sessionQueue`；
-    /// - `rectOfInterest` 依赖预览层的坐标换算，必须回主线程算，顺序仍在 `startRunning()` 之后。
+    /// - `rectOfInterest` 的坐标换算依赖预览层几何，也在主线程完成，但只「换算」不「设置」；
+    /// - 设备配置、session 装配、识别区域设置、startRunning 全部收敛到 `sessionQueue` 串行执行，
+    ///   杜绝与 stopRunning 交叉触发 AVFoundation 配置事务断言。
     private func prepareCamera(bounds: CGRect, scanFrame: CGRect?) {
         let preview = AVCaptureVideoPreviewLayer(session: captureSession)
         preview.videoGravity = .resizeAspectFill
@@ -154,26 +155,27 @@ open class QRProxy: NSObject {
         // 若用 addSublayer，预览层会追加到末尾、反过来盖住那些覆盖层。
         showView?.layer.insertSublayer(preview, at: 0)
 
+        // rectOfInterest 的坐标换算只依赖预览层几何（frame / videoGravity），
+        // 可在主线程算好后按值传入队列；但「设置它」本身属于 session 配置事务，
+        // 必须和 addInput/addOutput/startRunning/stopRunning 在同一条 sessionQueue 上串行，
+        // 否则会撞 AVFoundation 的配置事务断言（线上那条 stopRunning 崩溃的根因之一）。
         let interestRectSource = scanFrame ?? bounds
+        let interestRect = preview.metadataOutputRectConverted(fromLayerRect: interestRectSource)
+
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
             self.setupCamera()
+            // 配置阶段设置识别区域，全部在同一串行队列内，不与 start/stop 交叉。
+            self.captureMetadataOutput.rectOfInterest = interestRect
             self.captureSession.startRunning()
 
+            // 自动变焦控制器在主线程创建并持有：它会被 metadataOutput 的主队列回调读取，
+            // 单线程访问才能让「开关」与「评估」不打架。它不碰 session 配置，可独立回主线程。
             DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-
-                // 自动变焦控制器在主线程创建并持有：它会被 metadataOutput 的主队列回调读取，
-                // 单线程访问才能让「开关」与「评估」不打架。
-                if let device = self.device {
-                    let autoZoom = QRAutoZoomController(zooming: QRDeviceZooming(device: device))
-                    autoZoom.isEnabled = self.autoZoomEnabled
-                    self.autoZoomController = autoZoom
-                }
-
-                if let layer = self.videoPreviewLayer {
-                    self.captureMetadataOutput.rectOfInterest = layer.metadataOutputRectConverted(fromLayerRect: interestRectSource)
-                }
+                guard let self = self, let device = self.device else { return }
+                let autoZoom = QRAutoZoomController(zooming: QRDeviceZooming(device: device))
+                autoZoom.isEnabled = self.autoZoomEnabled
+                self.autoZoomController = autoZoom
             }
         }
     }
@@ -250,15 +252,24 @@ open class QRProxy: NSObject {
         let layer = videoPreviewLayer
         let host = showView
         let tags = tagArray
-        DispatchQueue.main.async {
-            tags.forEach { host?.viewWithTag($0)?.removeFromSuperview() }
-            layer?.removeFromSuperlayer()
-        }
-
-        // 即使还有别处持有着预览层，也要保证相机停下来。
         let session = captureSession
-        let queue = sessionQueue
-        queue.async { if session.isRunning { session.stopRunning() } }
+
+        // 线上崩溃「stopRunning may not be called between calls to beginConfiguration and
+        // commitConfiguration」的根治点：
+        // 旧实现把「摘预览层」投递到主线程、「stopRunning」投递到 sessionQueue，
+        // 两条队列之间没有顺序保证。摘层会让 AVFoundation 隐式重排 session 的连接图
+        // （等价于开启一次配置事务），此时 stopRunning 从另一条队列插进来即抛异常崩溃。
+        //
+        // 现在把「停 session」和「摘层」合并到同一条 sessionQueue 的一次任务里，
+        // 并固定顺序：先 stopRunning，stop 完成后才回主线程摘层。
+        // 这样 stop 执行时 session 稳定、不在任何配置事务中，摘层引发的重配置也发生在
+        // stop 之后，二者不可能交叉。UI 摘除仍在主线程，调用方线程归属不变。
+        qr_stopSessionThenDetach(session, on: sessionQueue) {
+            DispatchQueue.main.async {
+                tags.forEach { host?.viewWithTag($0)?.removeFromSuperview() }
+                layer?.removeFromSuperlayer()
+            }
+        }
 
         #if DEBUG
         print("QRProxy -> deinit")
